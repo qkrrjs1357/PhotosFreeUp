@@ -39,10 +39,14 @@ public class FreeUpService extends AccessibilityService {
     private static final long STEP_MS = 800;
 
     // 문구 패턴 (공백 제거 + 소문자 기준)
+    // 반드시 "이 기기의" 메뉴만. (클라우드 저장공간용 "여유 공간 확보"와 구분)
     private static final String[] MENU_WORDS = {
-            "기기의여유공간확보", "여유공간확보", "freeupspace", "freeupdevicestorage"};
+            "이기기의여유공간확보", "freeupspaceonthisdevice", "freeupdevicestorage"};
     private static final String[] AVATAR_WORDS = {"계정", "프로필", "account", "profile"};
-    private static final String[] BUTTON_WORDS = {"확보", "삭제", "freeup", "delete", "remove"};
+    // 삭제 계열 버튼은 절대 누르지 않음. "확보" 버튼만.
+    private static final String[] BUTTON_WORDS = {"확보", "freeup"};
+    // 이 문구가 화면에 있으면 클라우드 저장공간 화면이므로 즉시 중단
+    private static final String[] CLOUD_WORDS = {"추가스토리지구매", "스토리지구매", "googleone", "buystorage", "getmorestorage"};
     private static final Pattern SIZE = Pattern.compile(".*\\d.*(gb|mb|kb|바이트|bytes).*");
     private static final String[] NOTHING_WORDS = {
             "확보할공간이없", "확보할수있는공간이없", "삭제할항목이없", "이미백업된항목이없", "이미여유공간",
@@ -52,7 +56,7 @@ public class FreeUpService extends AccessibilityService {
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private int state = IDLE;
-    private long startedAt, stateAt, lastAvatarClick;
+    private long startedAt, stateAt, lastAvatarClick, lastScroll;
     private int extraConfirms;
     private String trigger = "";
     private final StringBuilder log = new StringBuilder();
@@ -121,6 +125,7 @@ public class FreeUpService extends AccessibilityService {
         startActivity(i);
         startedAt = stateAt = now();
         lastAvatarClick = 0;
+        lastScroll = 0;
         extraConfirms = 0;
         state = FIND_MENU;
         h.postDelayed(step, 2500);
@@ -162,7 +167,15 @@ public class FreeUpService extends AccessibilityService {
                     go(FIND_BUTTON);
                     return;
                 }
-                if (t - lastAvatarClick > 4000) {
+                // 프로필 메뉴가 열렸는데 항목이 안 보이면 아래로 스크롤
+                if (lastAvatarClick > 0 && t - lastAvatarClick > 1500 && t - lastScroll > 1500) {
+                    AccessibilityNodeInfo sc = findScrollable(nodes);
+                    if (sc != null && sc.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
+                        lastScroll = t;
+                        break;
+                    }
+                }
+                if (t - lastAvatarClick > 6000) {
                     AccessibilityNodeInfo av = findAvatar(nodes);
                     if (av != null) {
                         note("프로필 아이콘 클릭: " + label(av));
@@ -178,6 +191,11 @@ public class FreeUpService extends AccessibilityService {
                 break;
             }
             case FIND_BUTTON: {
+                if (t - stateAt < 2500) break; // 메뉴가 닫히고 다음 화면이 뜰 때까지 대기
+                if (containsAny(nodes, CLOUD_WORDS)) {
+                    finish(false, "기기 여유 공간 화면이 아니라서 아무것도 누르지 않고 중단");
+                    return;
+                }
                 if (containsAny(nodes, NOTHING_WORDS)) {
                     finish(true, "확보할 항목 없음 (이미 정리됨)");
                     return;
@@ -194,6 +212,10 @@ public class FreeUpService extends AccessibilityService {
                 break;
             }
             case WAIT_RESULT: {
+                if (containsAny(nodes, CLOUD_WORDS)) {
+                    finish(false, "예상과 다른 화면이라 중단");
+                    return;
+                }
                 if (containsAny(nodes, DONE_WORDS) && t - stateAt > 1500) {
                     finish(true, "완료");
                     return;
@@ -233,6 +255,11 @@ public class FreeUpService extends AccessibilityService {
             String s = norm(n.getText()) + "|" + norm(n.getContentDescription());
             if (s.length() < 60 && hasAny(s, MENU_WORDS) && n.isVisibleToUser()) return n;
         }
+        return null;
+    }
+
+    private static AccessibilityNodeInfo findScrollable(List<AccessibilityNodeInfo> nodes) {
+        for (AccessibilityNodeInfo n : nodes) if (n.isScrollable() && n.isVisibleToUser()) return n;
         return null;
     }
 
