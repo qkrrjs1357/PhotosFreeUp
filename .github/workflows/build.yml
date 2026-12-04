@@ -21,7 +21,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon -PbuildNumber=${{ github.run_number }}
       - name: Rename
         run: cp app/build/outputs/apk/debug/app-debug.apk PhotosFreeUp.apk
       - name: Release
@@ -30,4 +30,5 @@ jobs:
           tag_name: v1.${{ github.run_number }}
           name: 포토 공간 확보 v1.${{ github.run_number }}
           files: PhotosFreeUp.apk
+          body: ${{ github.event.head_commit.message }}
           make_latest: true

@@ -71,6 +71,16 @@ final class Scheduler {
         }
     }
 
+    /** 6시간마다 업데이트 확인 알람. */
+    static void scheduleUpdateCheck(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        Intent i = new Intent(c, AlarmReceiver.class).putExtra("updateCheck", true);
+        PendingIntent pi = PendingIntent.getBroadcast(c, 3, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        long six = 6L * 60 * 60 * 1000;
+        am.setInexactRepeating(AlarmManager.RTC, System.currentTimeMillis() + six, six, pi);
+    }
+
     /** 재시도용 1회 알람. */
     static void scheduleRetry(Context c, long delayMs) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);

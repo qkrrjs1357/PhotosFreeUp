@@ -8,6 +8,10 @@ import android.content.Intent;
 public class AlarmReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
+        if (intent.getBooleanExtra("updateCheck", false)) {
+            Updater.autoCheck(c);
+            return;
+        }
         Prefs.setPending(c, true);
         if (!intent.getBooleanExtra("retry", false)) {
             // 정규 회차: 재시도 횟수 초기화하고 다음 회차 예약

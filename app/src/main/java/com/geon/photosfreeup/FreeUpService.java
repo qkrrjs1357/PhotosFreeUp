@@ -71,6 +71,8 @@ public class FreeUpService extends AccessibilityService {
         public void onReceive(Context c, Intent i) {
             // 잠금 해제/충전 연결 직후 사용자가 숨 돌릴 시간을 줌
             h.postDelayed(() -> Scheduler.tryRunPending(FreeUpService.this), 3000);
+            if (Intent.ACTION_USER_PRESENT.equals(i.getAction()))
+                h.postDelayed(() -> Updater.autoCheck(FreeUpService.this), 60_000);
         }
     };
 
@@ -96,7 +98,9 @@ public class FreeUpService extends AccessibilityService {
             cm.registerDefaultNetworkCallback(netCb);
         } catch (Exception ignored) {}
         Scheduler.schedule(this);
+        Scheduler.scheduleUpdateCheck(this);
         h.postDelayed(() -> Scheduler.tryRunPending(this), 2000);
+        h.postDelayed(() -> Updater.autoCheck(this), 20_000);
     }
 
     @Override

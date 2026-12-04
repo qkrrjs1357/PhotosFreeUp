@@ -78,6 +78,14 @@ final class Prefs {
     static String lastSkip(Context c) { return sp(c).getString("lastSkip", ""); }
     static void setLastSkip(Context c, String v) { sp(c).edit().putString("lastSkip", v).apply(); }
 
+    // ───── 업데이트 ─────
+    static boolean autoUpdate(Context c) { return sp(c).getBoolean("autoUpdate", false); }
+    static void setAutoUpdate(Context c, boolean v) { sp(c).edit().putBoolean("autoUpdate", v).apply(); }
+    static int promptedVersion(Context c) { return sp(c).getInt("promptedVer", 0); }
+    static void setPromptedVersion(Context c, int v) { sp(c).edit().putInt("promptedVer", v).apply(); }
+    static int declinedVersion(Context c) { return sp(c).getInt("declinedVer", 0); }
+    static void setDeclinedVersion(Context c, int v) { sp(c).edit().putInt("declinedVer", v).apply(); }
+
     // ───── 기록/통계 ─────
     static long totalFreed(Context c) { return sp(c).getLong("totalFreed", 0); }
     static int successCount(Context c) { return sp(c).getInt("successCount", 0); }

@@ -1,6 +1,7 @@
 package com.geon.photosfreeup;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -38,6 +39,10 @@ public class MainActivity extends Activity {
     private static final String[] DAY_NAMES = {"월", "화", "수", "목", "금", "토", "일"};
 
     private TextView serviceStatus, nextRun, lastResult, lastLog, intervalNow, skipText, freeNow, stats, historyText;
+    private TextView updateStatus;
+    private Button updateBtn;
+    private int latestVersion;
+    private String latestNotes = "";
     private LinearLayout intervalBox, timesBox, timesList, weekBox;
 
     @Override
@@ -48,6 +53,34 @@ public class MainActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(pad, pad, pad, pad);
+
+        // 0. 앱 업데이트
+        col.addView(header("앱 업데이트"));
+        updateStatus = text("");
+        col.addView(updateStatus);
+        updateBtn = button("업데이트 확인");
+        updateBtn.setOnClickListener(v -> onUpdateClick());
+        col.addView(updateBtn);
+        RadioGroup upMode = new RadioGroup(this);
+        upMode.setOrientation(RadioGroup.HORIZONTAL);
+        RadioButton manual = new RadioButton(this);
+        manual.setText("수동 업데이트");
+        manual.setId(2001);
+        RadioButton auto = new RadioButton(this);
+        auto.setText("자동 업데이트");
+        auto.setId(2002);
+        upMode.addView(manual);
+        upMode.addView(auto);
+        upMode.check(Prefs.autoUpdate(this) ? 2002 : 2001);
+        upMode.setOnCheckedChangeListener((g, id) -> {
+            boolean on = id == 2002;
+            Prefs.setAutoUpdate(this, on);
+            if (on) Scheduler.scheduleUpdateCheck(this);
+        });
+        col.addView(upMode);
+        col.addView(small("수동: 위 버튼을 누를 때만 업데이트해요.\n"
+                + "자동: 6시간마다, 그리고 잠금을 풀 때 새 버전을 확인해서 받아 두고 설치 창을 띄워요. "
+                + "안드로이드 10은 사용자 확인 없는 설치를 막아서 마지막 '업데이트' 한 번만 눌러 주시면 돼요."));
 
         // 1. 접근성 서비스
         col.addView(header("1. 접근성 서비스"));
@@ -228,6 +261,78 @@ public class MainActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.addView(col);
         setContentView(sv);
+
+        updateStatus.setText("현재 버전 v1." + Updater.currentVersion(this) + " · 새 버전 확인 중…");
+        checkUpdate(false);
+    }
+
+    private void checkUpdate(boolean userAsked) {
+        Updater.check(this, (latest, notes, err) -> {
+            int cur = Updater.currentVersion(this);
+            if (err != null) {
+                updateStatus.setText("현재 버전 v1." + cur + " · " + err);
+                return;
+            }
+            latestVersion = latest;
+            latestNotes = notes == null ? "" : notes;
+            if (latest > cur) {
+                updateStatus.setText("현재 v1." + cur + " → 새 버전 v1." + latest + " 있어요!");
+                updateBtn.setText("업데이트 설치 (v1." + latest + ")");
+                if (userAsked || getIntent().getBooleanExtra("doUpdate", false)) {
+                    getIntent().removeExtra("doUpdate");
+                    confirmUpdate();
+                }
+            } else {
+                updateStatus.setText("현재 버전 v1." + cur + " · 최신 버전이에요");
+                updateBtn.setText("업데이트 확인");
+                if (userAsked) toast("이미 최신 버전이에요");
+            }
+        });
+    }
+
+    private void onUpdateClick() {
+        if (latestVersion > Updater.currentVersion(this)) confirmUpdate();
+        else {
+            updateStatus.setText("확인 중…");
+            checkUpdate(true);
+        }
+    }
+
+    private void confirmUpdate() {
+        // 이 앱의 '출처를 알 수 없는 앱 설치' 허용이 필요 (처음 한 번)
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("설치 권한이 필요해요")
+                    .setMessage("다음 화면에서 '이 출처 허용'을 켠 뒤 뒤로 돌아와 업데이트를 다시 눌러 주세요. (처음 한 번만)")
+                    .setPositiveButton("설정 열기", (d, w) -> startActivity(new Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            android.net.Uri.parse("package:" + getPackageName()))))
+                    .setNegativeButton("취소", null)
+                    .show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("v1." + latestVersion + " 업데이트")
+                .setMessage(latestNotes.isEmpty() ? "새 버전을 설치할까요?" : latestNotes)
+                .setPositiveButton("설치", (d, w) -> {
+                    updateBtn.setEnabled(false);
+                    Updater.downloadAndInstall(this, new Updater.ProgressCb() {
+                        @Override public void progress(String msg) { updateStatus.setText(msg); }
+                        @Override public void error(String msg) {
+                            updateStatus.setText(msg);
+                            updateBtn.setEnabled(true);
+                        }
+                    });
+                })
+                .setNegativeButton("나중에", null)
+                .show();
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        checkUpdate(false);
     }
 
     @Override
