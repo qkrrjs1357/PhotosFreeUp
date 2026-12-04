@@ -4,15 +4,14 @@ plugins {
 
 android {
     namespace 'com.geon.photosfreeup'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId 'com.geon.photosfreeup'
         minSdk 26
-        // 픽셀1(안드로이드 10) 전용 사이드로드 앱이라 29로 고정
-        targetSdk 29
-        versionCode 1
-        versionName '1.0'
+        targetSdk 35
+        versionCode 2
+        versionName '1.1'
     }
 
     // 고정 서명키: 업데이트 때 기존 앱 위에 그대로 설치되도록

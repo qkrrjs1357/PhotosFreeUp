@@ -71,7 +71,11 @@ public class FreeUpService extends AccessibilityService {
         IntentFilter f = new IntentFilter();
         f.addAction(Intent.ACTION_USER_PRESENT);
         f.addAction(Intent.ACTION_POWER_CONNECTED);
-        registerReceiver(wakeTriggers, f);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(wakeTriggers, f, Context.RECEIVER_EXPORTED);
+        } else {
+            registerReceiver(wakeTriggers, f);
+        }
         Scheduler.schedule(this);
         h.postDelayed(() -> Scheduler.tryRunPending(this), 2000);
     }

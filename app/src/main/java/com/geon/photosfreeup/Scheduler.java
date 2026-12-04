@@ -48,7 +48,12 @@ final class Scheduler {
         PendingIntent pi = alarmIntent(c);
         am.cancel(pi);
         long t = nextTime(c);
-        if (t > 0) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi);
+        if (t <= 0) return;
+        if (android.os.Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi);
+        } else {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi);
+        }
     }
 
     /** 화면이 켜져 있고 잠금이 풀려 있으며(필요시) 충전 중일 때만 true. */
