@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
             Calendar.THURSDAY, Calendar.FRIDAY, Calendar.SATURDAY, Calendar.SUNDAY};
     private static final String[] DAY_NAMES = {"월", "화", "수", "목", "금", "토", "일"};
 
-    private TextView serviceStatus, nextRun, lastResult, lastLog, intervalNow;
+    private TextView serviceStatus, nextRun, lastResult, lastLog, intervalNow, skipText, freeNow, stats, historyText;
     private LinearLayout intervalBox, timesBox, timesList, weekBox;
 
     @Override
@@ -150,17 +150,47 @@ public class MainActivity extends Activity {
         timesBox.addView(addTime);
         col.addView(timesBox);
 
-        CheckBox charging = new CheckBox(this);
-        charging.setText("충전 중일 때만 실행");
-        charging.setChecked(Prefs.onlyCharging(this));
-        charging.setOnCheckedChangeListener((cb, on) -> Prefs.setOnlyCharging(this, on));
-        col.addView(charging);
-
         nextRun = text("");
         nextRun.setTypeface(Typeface.DEFAULT_BOLD);
         col.addView(nextRun);
+        skipText = small("");
+        col.addView(skipText);
         col.addView(small("실행할 때가 됐는데 화면이 꺼져 있거나 잠겨 있으면, 다음에 잠금을 풀 때 3초 뒤 실행됩니다. "
                 + "실행 중에는 구글 포토가 잠깐 열렸다가 홈 화면으로 돌아가요."));
+
+        // 3. 실행 조건
+        col.addView(header("3. 실행 조건 (선택)"));
+        freeNow = text("");
+        col.addView(freeNow);
+
+        col.addView(check("충전 중일 때만 실행", Prefs.onlyCharging(this), on -> Prefs.setOnlyCharging(this, on)));
+        col.addView(check("Wi-Fi에 연결돼 있을 때만 실행", Prefs.wifiOnly(this), on -> Prefs.setWifiOnly(this, on)));
+
+        LinearLayout low = hbox();
+        low.addView(check("남은 공간이", Prefs.lowSpaceOnly(this), on -> Prefs.setLowSpaceOnly(this, on)));
+        EditText gbIn = new EditText(this);
+        gbIn.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        gbIn.setEms(3);
+        float g = Prefs.lowSpaceGb(this);
+        gbIn.setText(g == (int) g ? String.valueOf((int) g) : String.valueOf(g));
+        gbIn.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence a, int b1, int c, int d) {}
+            public void onTextChanged(CharSequence a, int b1, int c, int d) {}
+            public void afterTextChanged(android.text.Editable e) {
+                try { Prefs.setLowSpaceGb(MainActivity.this, Float.parseFloat(e.toString())); } catch (Exception ignored) {}
+            }
+        });
+        low.addView(gbIn);
+        low.addView(text("GB 이하일 때만 실행"));
+        col.addView(low);
+        col.addView(small("공간이 넉넉하면 그 회차는 건너뛰어요. 짧은 간격(예: 30분마다)과 같이 쓰면 '용량 감시'처럼 동작해요."));
+
+        col.addView(check("화면이 꺼져 있으면 켜서 실행 (밤에 충전하며 정리)", Prefs.wakeScreen(this),
+                on -> Prefs.setWakeScreen(this, on)));
+        col.addView(small("폰 잠금 방식이 '없음'일 때만 가능해요. 패턴·PIN이 있으면 화면을 다시 끄고 잠금 해제 때 실행해요. "
+                + "실행이 끝나면 화면을 다시 꺼요."));
+
+        col.addView(check("실패하면 10분 뒤 다시 시도 (최대 2번)", Prefs.retry(this), on -> Prefs.setRetry(this, on)));
 
         // 3. 테스트
         col.addView(header("3. 지금 실행"));
@@ -172,6 +202,8 @@ public class MainActivity extends Activity {
             else s.startRun("수동");
         });
         col.addView(runNow);
+        col.addView(small("알림창을 내려 빠른 설정 편집(연필 아이콘)에서 '포토 공간 확보' 타일을 끌어다 놓으면, "
+                + "앱을 열지 않고 바로 실행할 수 있어요."));
 
         // 4. 기록
         col.addView(header("마지막 실행"));
@@ -181,6 +213,17 @@ public class MainActivity extends Activity {
         lastLog.setTypeface(Typeface.MONOSPACE);
         lastLog.setTextIsSelectable(true);
         col.addView(lastLog);
+
+        // 5. 기록/통계
+        col.addView(header("확보 기록"));
+        stats = text("");
+        col.addView(stats);
+        historyText = small("");
+        historyText.setTextIsSelectable(true);
+        col.addView(historyText);
+        Button clear = button("기록 지우기");
+        clear.setOnClickListener(v -> { Prefs.clearHistory(this); refresh(); });
+        col.addView(clear);
 
         ScrollView sv = new ScrollView(this);
         sv.addView(col);
@@ -236,6 +279,11 @@ public class MainActivity extends Activity {
         SimpleDateFormat f = new SimpleDateFormat("M월 d일 (E) HH:mm", Locale.KOREA);
         nextRun.setText((next == 0 ? "자동 실행 안 함" : "다음 실행: " + f.format(new Date(next)))
                 + (Prefs.pending(this) ? "\n(밀린 실행 1건 대기 중)" : ""));
+        skipText.setText(Prefs.lastSkip(this));
+        freeNow.setText("현재 남은 공간: " + Scheduler.gb(Scheduler.freeBytes()));
+        stats.setText("성공 " + Prefs.successCount(this) + "회 · 지금까지 총 " + Scheduler.gb(Prefs.totalFreed(this)) + " 확보");
+        String hist = Prefs.history(this);
+        historyText.setText(hist.isEmpty() ? "아직 기록 없음" : hist);
         long last = Prefs.lastRun(this);
         lastResult.setText((last == 0 ? "" : f.format(new Date(last)) + "\n") + Prefs.lastResult(this));
         lastLog.setText(Prefs.lastLog(this));
@@ -249,6 +297,16 @@ public class MainActivity extends Activity {
     }
 
     // ───── 간단한 뷰 헬퍼 ─────
+    private interface OnToggle { void set(boolean on); }
+
+    private CheckBox check(String label, boolean checked, OnToggle t) {
+        CheckBox cb = new CheckBox(this);
+        cb.setText(label);
+        cb.setChecked(checked);
+        cb.setOnCheckedChangeListener((x, on) -> { t.set(on); refresh(); });
+        return cb;
+    }
+
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
     private LinearLayout vbox() {

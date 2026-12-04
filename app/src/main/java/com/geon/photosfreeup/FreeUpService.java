@@ -59,6 +59,10 @@ public class FreeUpService extends AccessibilityService {
     private long startedAt, stateAt, lastAvatarClick, lastScroll;
     private int extraConfirms;
     private String trigger = "";
+    private long freeBefore;
+    private android.os.PowerManager.WakeLock wakeLock;
+    private boolean wokeScreen;
+    private android.net.ConnectivityManager.NetworkCallback netCb;
     private final StringBuilder log = new StringBuilder();
 
     private final BroadcastReceiver wakeTriggers = new BroadcastReceiver() {
@@ -80,6 +84,16 @@ public class FreeUpService extends AccessibilityService {
         } else {
             registerReceiver(wakeTriggers, f);
         }
+        try {
+            android.net.ConnectivityManager cm =
+                    (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            netCb = new android.net.ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(android.net.Network n) {
+                    h.postDelayed(() -> Scheduler.tryRunPending(FreeUpService.this), 5000);
+                }
+            };
+            cm.registerDefaultNetworkCallback(netCb);
+        } catch (Exception ignored) {}
         Scheduler.schedule(this);
         h.postDelayed(() -> Scheduler.tryRunPending(this), 2000);
     }
@@ -99,6 +113,11 @@ public class FreeUpService extends AccessibilityService {
     private void cleanup() {
         if (instance == this) instance = null;
         try { unregisterReceiver(wakeTriggers); } catch (Exception ignored) {}
+        try {
+            if (netCb != null) ((android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE))
+                    .unregisterNetworkCallback(netCb);
+        } catch (Exception ignored) {}
+        releaseWake(false);
         h.removeCallbacksAndMessages(null);
     }
 
@@ -106,6 +125,37 @@ public class FreeUpService extends AccessibilityService {
     @Override public void onInterrupt() {}
 
     boolean isRunning() { return state != IDLE; }
+
+    /** 화면이 꺼져 있을 때: 화면을 켜고, 잠금이 없으면 실행. 잠금이 있으면 다시 끄고 잠금 해제를 기다림. */
+    @SuppressWarnings("deprecation")
+    void wakeAndRun() {
+        if (state != IDLE || wakeLock != null) return;
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        wakeLock = pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "photosfreeup:wake");
+        wakeLock.acquire(4 * 60 * 1000L);
+        wokeScreen = true;
+        h.postDelayed(() -> {
+            android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+            if (km.isKeyguardLocked()) {
+                // 잠금 화면이 있으면 실행 불가: 화면 다시 끄고 잠금 해제 때 실행
+                releaseWake(true);
+            } else {
+                startRun("자동(화면 켬)");
+            }
+        }, 2000);
+    }
+
+    private void releaseWake(boolean screenOff) {
+        if (wakeLock != null) {
+            try { if (wakeLock.isHeld()) wakeLock.release(); } catch (Exception ignored) {}
+            wakeLock = null;
+        }
+        if (screenOff && wokeScreen && android.os.Build.VERSION.SDK_INT >= 28) {
+            performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+        }
+        wokeScreen = false;
+    }
 
     /** 실행 시작. trigger: "자동" 또는 "수동". */
     void startRun(String trigger) {
@@ -118,6 +168,7 @@ public class FreeUpService extends AccessibilityService {
             return;
         }
         this.trigger = trigger;
+        freeBefore = Scheduler.freeBytes();
         log.setLength(0);
         note("시작 (" + trigger + ")");
         // 항상 포토 첫 화면부터 시작하도록 기존 작업 정리
@@ -242,10 +293,30 @@ public class FreeUpService extends AccessibilityService {
         h.removeCallbacks(step);
         h.postDelayed(() -> performGlobalAction(GLOBAL_ACTION_HOME), 1500);
 
+        long freed = Math.max(0, Scheduler.freeBytes() - freeBefore);
+        String freedTxt = freed > 50_000_000L ? " · " + Scheduler.gb(freed) + " 확보" : "";
+        note("남은 공간: " + Scheduler.gb(Scheduler.freeBytes()) + freedTxt);
+
+        String when = new SimpleDateFormat("M/d HH:mm", Locale.KOREA).format(new Date());
+        Prefs.addHistory(this, when + "  " + (ok ? "✅ " : "❌ ") + msg + freedTxt + "  [" + trigger + "]", ok, freed);
+
         Prefs.setPending(this, false);
-        Prefs.saveResult(this, (ok ? "성공 – " : "실패 – ") + msg, log.toString());
+        Prefs.saveResult(this, (ok ? "성공 – " : "실패 – ") + msg + freedTxt, log.toString());
+
+        String extra = "";
+        if (!ok && !trigger.equals("수동") && !trigger.equals("타일")
+                && Prefs.retry(this) && Prefs.retryCount(this) < 2) {
+            Prefs.setRetryCount(this, Prefs.retryCount(this) + 1);
+            Scheduler.scheduleRetry(this, 10 * 60 * 1000L);
+            extra = " (10분 뒤 재시도 " + Prefs.retryCount(this) + "/2)";
+        } else if (ok) {
+            Prefs.setRetryCount(this, 0);
+        }
         Scheduler.schedule(this);
-        Notify.show(this, ok ? "포토 공간 확보 완료" : "포토 공간 확보 실패", msg);
+        Notify.show(this, ok ? "포토 공간 확보 완료" : "포토 공간 확보 실패", msg + freedTxt + extra);
+
+        // 앱이 화면을 켰다면 끝난 뒤 다시 끔
+        if (wokeScreen) h.postDelayed(() -> releaseWake(true), 3000);
     }
 
     // ───────── 노드 찾기 ─────────

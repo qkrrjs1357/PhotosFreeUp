@@ -58,6 +58,48 @@ final class Prefs {
     static String lastResult(Context c) { return sp(c).getString("lastResult", "아직 실행한 적 없음"); }
     static String lastLog(Context c) { return sp(c).getString("lastLog", ""); }
 
+    // ───── 추가 조건 ─────
+    static boolean wifiOnly(Context c) { return sp(c).getBoolean("wifiOnly", false); }
+    static void setWifiOnly(Context c, boolean v) { sp(c).edit().putBoolean("wifiOnly", v).apply(); }
+
+    static boolean lowSpaceOnly(Context c) { return sp(c).getBoolean("lowSpaceOnly", false); }
+    static void setLowSpaceOnly(Context c, boolean v) { sp(c).edit().putBoolean("lowSpaceOnly", v).apply(); }
+    static float lowSpaceGb(Context c) { return sp(c).getFloat("lowSpaceGb", 5f); }
+    static void setLowSpaceGb(Context c, float v) { sp(c).edit().putFloat("lowSpaceGb", v).apply(); }
+
+    static boolean wakeScreen(Context c) { return sp(c).getBoolean("wakeScreen", false); }
+    static void setWakeScreen(Context c, boolean v) { sp(c).edit().putBoolean("wakeScreen", v).apply(); }
+
+    static boolean retry(Context c) { return sp(c).getBoolean("retry", true); }
+    static void setRetry(Context c, boolean v) { sp(c).edit().putBoolean("retry", v).apply(); }
+    static int retryCount(Context c) { return sp(c).getInt("retryCount", 0); }
+    static void setRetryCount(Context c, int v) { sp(c).edit().putInt("retryCount", v).apply(); }
+
+    static String lastSkip(Context c) { return sp(c).getString("lastSkip", ""); }
+    static void setLastSkip(Context c, String v) { sp(c).edit().putString("lastSkip", v).apply(); }
+
+    // ───── 기록/통계 ─────
+    static long totalFreed(Context c) { return sp(c).getLong("totalFreed", 0); }
+    static int successCount(Context c) { return sp(c).getInt("successCount", 0); }
+    static String history(Context c) { return sp(c).getString("history", ""); }
+
+    static void addHistory(Context c, String line, boolean ok, long freed) {
+        String h = line + "\n" + history(c);
+        String[] lines = h.split("\n");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < Math.min(lines.length, 50); i++) sb.append(lines[i]).append('\n');
+        SharedPreferences.Editor e = sp(c).edit().putString("history", sb.toString().trim());
+        if (ok) {
+            e.putInt("successCount", successCount(c) + 1);
+            if (freed > 0) e.putLong("totalFreed", totalFreed(c) + freed);
+        }
+        e.apply();
+    }
+
+    static void clearHistory(Context c) {
+        sp(c).edit().remove("history").remove("totalFreed").remove("successCount").apply();
+    }
+
     static void saveResult(Context c, String result, String log) {
         sp(c).edit()
                 .putLong("lastRun", System.currentTimeMillis())

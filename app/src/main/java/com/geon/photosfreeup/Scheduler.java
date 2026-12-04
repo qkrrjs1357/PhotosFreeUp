@@ -71,17 +71,47 @@ final class Scheduler {
         }
     }
 
-    /** 화면이 켜져 있고 잠금이 풀려 있으며(필요시) 충전 중일 때만 true. */
-    static boolean canRunNow(Context c) {
+    /** 재시도용 1회 알람. */
+    static void scheduleRetry(Context c, long delayMs) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        Intent i = new Intent(c, AlarmReceiver.class).putExtra("retry", true);
+        PendingIntent pi = PendingIntent.getBroadcast(c, 1, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        long t = System.currentTimeMillis() + delayMs;
+        if (android.os.Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi);
+        } else {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi);
+        }
+    }
+
+    static boolean screenReady(Context c) {
         PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
         KeyguardManager km = (KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
-        if (!pm.isInteractive() || km.isKeyguardLocked()) return false;
-        return !Prefs.onlyCharging(c) || isCharging(c);
+        return pm.isInteractive() && !km.isKeyguardLocked();
     }
 
     static boolean isCharging(Context c) {
         Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         return b != null && b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
+    }
+
+    static boolean onWifi(Context c) {
+        android.net.ConnectivityManager cm =
+                (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+        android.net.Network n = cm.getActiveNetwork();
+        if (n == null) return false;
+        android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+        return nc != null && nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI);
+    }
+
+    static long freeBytes() {
+        android.os.StatFs st = new android.os.StatFs(android.os.Environment.getDataDirectory().getPath());
+        return st.getAvailableBytes();
+    }
+
+    static String gb(long bytes) {
+        return String.format(java.util.Locale.KOREA, "%.2fGB", bytes / 1e9);
     }
 
     /** 밀린 실행이 있으면, 조건이 맞을 때 실행. */
@@ -93,6 +123,31 @@ final class Scheduler {
                     "'포토 공간 확보' 앱을 열어 접근성 서비스를 켜 주세요.");
             return;
         }
-        if (canRunNow(c)) s.startRun("자동");
+        if (s.isRunning()) return;
+
+        // 공간이 넉넉하면 이번 회차는 건너뜀
+        if (Prefs.lowSpaceOnly(c)) {
+            long free = freeBytes();
+            long limit = (long) (Prefs.lowSpaceGb(c) * 1e9);
+            if (free > limit) {
+                Prefs.setPending(c, false);
+                String when = new java.text.SimpleDateFormat("M/d HH:mm", java.util.Locale.KOREA)
+                        .format(new java.util.Date());
+                Prefs.setLastSkip(c, when + " 건너뜀: 남은 공간 " + gb(free) + " (기준 "
+                        + Prefs.lowSpaceGb(c) + "GB 이하)");
+                schedule(c);
+                return;
+            }
+        }
+        // 아래 조건들은 충족될 때까지 기다림
+        if (Prefs.onlyCharging(c) && !isCharging(c)) return;
+        if (Prefs.wifiOnly(c) && !onWifi(c)) return;
+
+        if (screenReady(c)) {
+            s.startRun("자동");
+        } else if (Prefs.wakeScreen(c)) {
+            PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+            if (!pm.isInteractive()) s.wakeAndRun();
+        }
     }
 }

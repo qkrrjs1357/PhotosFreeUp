@@ -9,8 +9,12 @@ public class AlarmReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
         Prefs.setPending(c, true);
-        Prefs.setAnchor(c, System.currentTimeMillis());
-        Scheduler.schedule(c);
+        if (!intent.getBooleanExtra("retry", false)) {
+            // 정규 회차: 재시도 횟수 초기화하고 다음 회차 예약
+            Prefs.setRetryCount(c, 0);
+            Prefs.setAnchor(c, System.currentTimeMillis());
+            Scheduler.schedule(c);
+        }
         Scheduler.tryRunPending(c);
     }
 }
