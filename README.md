@@ -19,7 +19,7 @@ https://github.com/qkrrjs1357/PhotosFreeUp/releases/latest/download/PhotosFreeUp
 
 ## 처음 설정
 1. 앱 실행 → **접근성 설정 열기** → '포토 공간 확보' 켜기
-2. 실행 주기와 시각 선택 (기본: 매일 04:00)
+2. 실행 간격 선택 (기본: 6시간마다, 0~72시간)
 3. **지금 한 번 실행해 보기**로 테스트 → 아래 '마지막 실행' 기록 확인
 
 ## 동작 방식

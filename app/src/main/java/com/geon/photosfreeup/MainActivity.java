@@ -1,20 +1,18 @@
 package com.geon.photosfreeup;
 
 import android.app.Activity;
-import android.app.TimePickerDialog;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Spinner;
+import android.widget.NumberPicker;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -23,9 +21,6 @@ import java.util.Date;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-
-    private static final int[] INTERVALS = {0, 1, 2, 3, 7};
-    private static final String[] INTERVAL_LABELS = {"끄기", "매일", "2일마다", "3일마다", "일주일마다"};
 
     private TextView serviceStatus, nextRun, lastResult, lastLog;
     private Button timeBtn;
@@ -48,30 +43,10 @@ public class MainActivity extends Activity {
         col.addView(a11y);
         col.addView(small("설정 > 접근성 > '포토 공간 확보'를 켜 주세요. 이 앱은 구글 포토 화면만 읽고 누릅니다."));
 
-        // 2. 주기
-        col.addView(header("2. 실행 주기"));
-        Spinner spinner = new Spinner(this);
-        spinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, INTERVAL_LABELS));
-        int cur = Prefs.intervalDays(this);
-        for (int i = 0; i < INTERVALS.length; i++) if (INTERVALS[i] == cur) spinner.setSelection(i);
-        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                if (Prefs.intervalDays(MainActivity.this) != INTERVALS[pos]) {
-                    Prefs.setIntervalDays(MainActivity.this, INTERVALS[pos]);
-                    Scheduler.schedule(MainActivity.this);
-                    refresh();
-                }
-            }
-            @Override public void onNothingSelected(AdapterView<?> p) {}
-        });
-        col.addView(spinner);
-
+        // 2. 간격
+        col.addView(header("2. 실행 간격"));
         timeBtn = button("");
-        timeBtn.setOnClickListener(v -> new TimePickerDialog(this, (tp, h, m) -> {
-            Prefs.setTime(this, h, m);
-            Scheduler.schedule(this);
-            refresh();
-        }, Prefs.hour(this), Prefs.minute(this), true).show());
+        timeBtn.setOnClickListener(v -> pickInterval());
         col.addView(timeBtn);
 
         CheckBox charging = new CheckBox(this);
@@ -82,7 +57,7 @@ public class MainActivity extends Activity {
 
         nextRun = text("");
         col.addView(nextRun);
-        col.addView(small("예약 시각에 화면이 꺼져 있거나 잠겨 있으면, 다음에 잠금을 풀 때 3초 뒤 실행됩니다. "
+        col.addView(small("실행할 때가 됐는데 화면이 꺼져 있거나 잠겨 있으면, 다음에 잠금을 풀 때 3초 뒤 실행됩니다. "
                 + "실행 중에는 구글 포토가 잠깐 열렸다가 홈 화면으로 돌아가요."));
 
         // 3. 테스트
@@ -123,8 +98,8 @@ public class MainActivity extends Activity {
     private void refresh() {
         boolean on = FreeUpService.instance != null;
         serviceStatus.setText(on ? "상태: 켜짐 ✅" : "상태: 꺼짐 ❌ (켜야 동작해요)");
-        timeBtn.setText(String.format(Locale.KOREA, "실행 시각: %02d:%02d (눌러서 변경)",
-                Prefs.hour(this), Prefs.minute(this)));
+        int hrs = Prefs.intervalHours(this);
+        timeBtn.setText(hrs == 0 ? "자동 실행 꺼짐 (눌러서 변경)" : hrs + "시간마다 실행 (눌러서 변경)");
         long next = Scheduler.nextTime(this);
         SimpleDateFormat f = new SimpleDateFormat("M월 d일 (E) HH:mm", Locale.KOREA);
         nextRun.setText(next == 0 ? "자동 실행 꺼짐" : "다음 예약: " + f.format(new Date(next))
@@ -132,6 +107,25 @@ public class MainActivity extends Activity {
         long last = Prefs.lastRun(this);
         lastResult.setText((last == 0 ? "" : f.format(new Date(last)) + "\n") + Prefs.lastResult(this));
         lastLog.setText(Prefs.lastLog(this));
+    }
+
+    private void pickInterval() {
+        NumberPicker np = new NumberPicker(this);
+        np.setMinValue(0);
+        np.setMaxValue(72);
+        np.setValue(Prefs.intervalHours(this));
+        np.setFormatter(v -> v == 0 ? "끄기" : v + "시간");
+        np.setWrapSelectorWheel(false);
+        new AlertDialog.Builder(this)
+                .setTitle("몇 시간마다 실행할까요?")
+                .setView(np)
+                .setPositiveButton("확인", (d, w) -> {
+                    Prefs.setIntervalHours(this, np.getValue());
+                    Scheduler.schedule(this);
+                    refresh();
+                })
+                .setNegativeButton("취소", null)
+                .show();
     }
 
     // ───── 간단한 뷰 헬퍼 ─────

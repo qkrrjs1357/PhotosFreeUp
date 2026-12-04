@@ -9,6 +9,7 @@ public class AlarmReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
         Prefs.setPending(c, true);
+        Prefs.setAnchor(c, System.currentTimeMillis());
         Scheduler.schedule(c);
         Scheduler.tryRunPending(c);
     }

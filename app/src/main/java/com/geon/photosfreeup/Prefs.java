@@ -11,15 +11,15 @@ final class Prefs {
         return c.getSharedPreferences("settings", Context.MODE_PRIVATE);
     }
 
-    /** 실행 주기(일). 0 = 자동 실행 끔. */
-    static int intervalDays(Context c) { return sp(c).getInt("interval", 1); }
-    static void setIntervalDays(Context c, int v) { sp(c).edit().putInt("interval", v).apply(); }
-
-    static int hour(Context c) { return sp(c).getInt("hour", 4); }
-    static int minute(Context c) { return sp(c).getInt("minute", 0); }
-    static void setTime(Context c, int h, int m) {
-        sp(c).edit().putInt("hour", h).putInt("minute", m).apply();
+    /** 실행 간격(시간). 0 = 자동 실행 끔. */
+    static int intervalHours(Context c) { return sp(c).getInt("intervalHours", 6); }
+    static void setIntervalHours(Context c, int v) {
+        sp(c).edit().putInt("intervalHours", v).putLong("anchor", System.currentTimeMillis()).apply();
     }
+
+    /** 간격 계산 기준 시각(마지막 알람 또는 설정 변경 시각). */
+    static long anchor(Context c) { return sp(c).getLong("anchor", 0); }
+    static void setAnchor(Context c, long t) { sp(c).edit().putLong("anchor", t).apply(); }
 
     static boolean onlyCharging(Context c) { return sp(c).getBoolean("onlyCharging", false); }
     static void setOnlyCharging(Context c, boolean v) { sp(c).edit().putBoolean("onlyCharging", v).apply(); }

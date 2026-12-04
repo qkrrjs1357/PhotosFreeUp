@@ -9,13 +9,11 @@ import android.content.IntentFilter;
 import android.os.BatteryManager;
 import android.os.PowerManager;
 
-import java.util.Calendar;
-
 /** 다음 실행 예약과, 지금 실행해도 되는지 판단. */
 final class Scheduler {
     private Scheduler() {}
 
-    private static final long DAY = 24L * 60 * 60 * 1000;
+    private static final long HOUR = 60L * 60 * 1000;
 
     private static PendingIntent alarmIntent(Context c) {
         Intent i = new Intent(c, AlarmReceiver.class);
@@ -25,22 +23,14 @@ final class Scheduler {
 
     /** 다음 알람 시각(ms). 자동 실행이 꺼져 있으면 0. */
     static long nextTime(Context c) {
-        int days = Prefs.intervalDays(c);
-        if (days <= 0) return 0;
+        int hours = Prefs.intervalHours(c);
+        if (hours <= 0) return 0;
         long now = System.currentTimeMillis();
-        long last = Prefs.lastRun(c);
-
-        Calendar cal = Calendar.getInstance();
-        cal.set(Calendar.HOUR_OF_DAY, Prefs.hour(c));
-        cal.set(Calendar.MINUTE, Prefs.minute(c));
-        cal.set(Calendar.SECOND, 0);
-        cal.set(Calendar.MILLISECOND, 0);
-        // 지난 시각이거나, 마지막 실행 후 (주기 - 12시간)이 안 지났으면 하루씩 미룸
-        while (cal.getTimeInMillis() <= now
-                || (last > 0 && cal.getTimeInMillis() - last < days * DAY - DAY / 2)) {
-            cal.add(Calendar.DAY_OF_MONTH, 1);
-        }
-        return cal.getTimeInMillis();
+        long base = Math.max(Prefs.lastRun(c), Prefs.anchor(c));
+        if (base <= 0) base = now;
+        long next = base + hours * HOUR;
+        if (next <= now) next = now + hours * HOUR;
+        return next;
     }
 
     static void schedule(Context c) {
