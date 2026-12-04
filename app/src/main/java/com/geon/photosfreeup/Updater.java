@@ -92,7 +92,11 @@ final class Updater {
                 String tag = o.getString("tag_name");
                 int latest = Integer.parseInt(tag.substring(tag.lastIndexOf('.') + 1));
                 String notes = o.optString("body", "");
-                MAIN.post(() -> cb.done(latest, notes, null));
+                int cut = notes.indexOf("Co-Authored-By");
+                if (cut >= 0) notes = notes.substring(0, cut);
+                notes = notes.trim();
+                final String fNotes = notes;
+                MAIN.post(() -> cb.done(latest, fNotes, null));
             } catch (Exception e) {
                 MAIN.post(() -> cb.done(0, null, "확인 실패: " + e.getMessage()));
             }
