@@ -49,8 +49,9 @@ public class FreeUpService extends AccessibilityService {
     private static final String[] CLOUD_WORDS = {"추가스토리지구매", "스토리지구매", "googleone", "buystorage", "getmorestorage"};
     private static final Pattern SIZE = Pattern.compile(".*\\d.*(gb|mb|kb|바이트|bytes).*");
     private static final String[] NOTHING_WORDS = {
+            "공간확보가필요한항목이없", "필요한항목이없", "백업한후에다시방문",
             "확보할공간이없", "확보할수있는공간이없", "삭제할항목이없", "이미백업된항목이없", "이미여유공간",
-            "nothingtofree", "noitemstofree", "noitemstoremove", "alreadyfreed", "noitemscanberemoved"};
+            "nothingtofree", "nothingtofreeup", "noitemstofree", "backupmorephotos", "noitemstoremove", "alreadyfreed", "noitemscanberemoved"};
     private static final String[] DONE_WORDS = {
             "확보했습니다", "확보되었습니다", "확보됨", "삭제했습니다", "삭제되었습니다", "freedup", "removed"};
 
@@ -242,6 +243,10 @@ public class FreeUpService extends AccessibilityService {
                 break;
             }
             case FIND_BUTTON: {
+                if (containsAny(nodes, NOTHING_WORDS)) {
+                    finish(true, "확보할 항목 없음 (이미 정리됨)");
+                    return;
+                }
                 if (t - stateAt < 2500) break; // 메뉴가 닫히고 다음 화면이 뜰 때까지 대기
                 if (containsAny(nodes, CLOUD_WORDS)) {
                     finish(false, "기기 여유 공간 화면이 아니라서 아무것도 누르지 않고 중단");
@@ -263,6 +268,10 @@ public class FreeUpService extends AccessibilityService {
                 break;
             }
             case WAIT_RESULT: {
+                if (containsAny(nodes, NOTHING_WORDS)) {
+                    finish(true, "완료 (남은 항목 없음)");
+                    return;
+                }
                 if (containsAny(nodes, CLOUD_WORDS)) {
                     finish(false, "예상과 다른 화면이라 중단");
                     return;
