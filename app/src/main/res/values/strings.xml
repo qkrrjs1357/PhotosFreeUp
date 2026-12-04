@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">포토 공간 확보</string>
+    <string name="a11y_desc">정해진 주기마다 구글 포토를 열어 \"이 기기의 여유 공간 확보\"를 대신 눌러 줍니다. 구글 포토 화면만 읽고 누르며, 다른 앱의 내용은 사용하지 않습니다.</string>
+</resources>
