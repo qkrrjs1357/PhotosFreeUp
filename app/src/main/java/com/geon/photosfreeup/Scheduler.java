@@ -13,7 +13,6 @@ import android.os.PowerManager;
 final class Scheduler {
     private Scheduler() {}
 
-    private static final long HOUR = 60L * 60 * 1000;
 
     private static PendingIntent alarmIntent(Context c) {
         Intent i = new Intent(c, AlarmReceiver.class);
@@ -23,14 +22,40 @@ final class Scheduler {
 
     /** 다음 알람 시각(ms). 자동 실행이 꺼져 있으면 0. */
     static long nextTime(Context c) {
-        int hours = Prefs.intervalHours(c);
-        if (hours <= 0) return 0;
+        int mode = Prefs.mode(c);
         long now = System.currentTimeMillis();
-        long base = Math.max(Prefs.lastRun(c), Prefs.anchor(c));
-        if (base <= 0) base = now;
-        long next = base + hours * HOUR;
-        if (next <= now) next = now + hours * HOUR;
-        return next;
+        if (mode == Prefs.MODE_INTERVAL) {
+            long ms = Prefs.intervalMin(c) * 60_000L;
+            if (ms <= 0) return 0;
+            long base = Math.max(Prefs.lastRun(c), Prefs.anchor(c));
+            if (base <= 0) base = now;
+            long next = base + ms;
+            if (next <= now) next = now + ms;
+            return next;
+        }
+        if (mode == Prefs.MODE_DAILY || mode == Prefs.MODE_WEEKLY) {
+            java.util.List<Integer> times = Prefs.times(c);
+            int mask = Prefs.weekdays(c);
+            if (times.isEmpty() || (mode == Prefs.MODE_WEEKLY && mask == 0)) return 0;
+            long best = 0;
+            for (int d = 0; d <= 7; d++) {
+                for (int tm : times) {
+                    java.util.Calendar cal = java.util.Calendar.getInstance();
+                    cal.add(java.util.Calendar.DAY_OF_MONTH, d);
+                    cal.set(java.util.Calendar.HOUR_OF_DAY, tm / 60);
+                    cal.set(java.util.Calendar.MINUTE, tm % 60);
+                    cal.set(java.util.Calendar.SECOND, 0);
+                    cal.set(java.util.Calendar.MILLISECOND, 0);
+                    long t = cal.getTimeInMillis();
+                    if (t <= now) continue;
+                    if (mode == Prefs.MODE_WEEKLY
+                            && (mask & (1 << (cal.get(java.util.Calendar.DAY_OF_WEEK) - 1))) == 0) continue;
+                    if (best == 0 || t < best) best = t;
+                }
+            }
+            return best;
+        }
+        return 0;
     }
 
     static void schedule(Context c) {

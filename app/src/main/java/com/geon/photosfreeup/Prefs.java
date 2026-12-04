@@ -11,15 +11,41 @@ final class Prefs {
         return c.getSharedPreferences("settings", Context.MODE_PRIVATE);
     }
 
-    /** 실행 간격(시간). 0 = 자동 실행 끔. */
-    static int intervalHours(Context c) { return sp(c).getInt("intervalHours", 6); }
-    static void setIntervalHours(Context c, int v) {
-        sp(c).edit().putInt("intervalHours", v).putLong("anchor", System.currentTimeMillis()).apply();
+    static final int MODE_OFF = 0, MODE_INTERVAL = 1, MODE_DAILY = 2, MODE_WEEKLY = 3;
+
+    static int mode(Context c) { return sp(c).getInt("mode", MODE_INTERVAL); }
+    static void setMode(Context c, int m) {
+        sp(c).edit().putInt("mode", m).putLong("anchor", System.currentTimeMillis()).apply();
+    }
+
+    /** 간격 모드: 몇 분마다. */
+    static int intervalMin(Context c) { return sp(c).getInt("intervalMin", 360); }
+    static void setIntervalMin(Context c, int v) {
+        sp(c).edit().putInt("intervalMin", v).putLong("anchor", System.currentTimeMillis()).apply();
     }
 
     /** 간격 계산 기준 시각(마지막 알람 또는 설정 변경 시각). */
     static long anchor(Context c) { return sp(c).getLong("anchor", 0); }
     static void setAnchor(Context c, long t) { sp(c).edit().putLong("anchor", t).apply(); }
+
+    /** 매일/매주 모드의 실행 시각 목록 (분 단위, 0~1439), 정렬됨. */
+    static java.util.List<Integer> times(Context c) {
+        java.util.List<Integer> out = new java.util.ArrayList<>();
+        for (String p : sp(c).getString("times", "240").split(",")) {
+            try { if (!p.isEmpty()) out.add(Integer.parseInt(p)); } catch (NumberFormatException ignored) {}
+        }
+        java.util.Collections.sort(out);
+        return out;
+    }
+    static void setTimes(Context c, java.util.List<Integer> list) {
+        StringBuilder sb = new StringBuilder();
+        for (int v : new java.util.TreeSet<>(list)) { if (sb.length() > 0) sb.append(','); sb.append(v); }
+        sp(c).edit().putString("times", sb.toString()).apply();
+    }
+
+    /** 매주 모드 요일: 비트 (Calendar.DAY_OF_WEEK - 1). 기본 월요일. */
+    static int weekdays(Context c) { return sp(c).getInt("weekdays", 1 << 1); }
+    static void setWeekdays(Context c, int mask) { sp(c).edit().putInt("weekdays", mask).apply(); }
 
     static boolean onlyCharging(Context c) { return sp(c).getBoolean("onlyCharging", false); }
     static void setOnlyCharging(Context c, boolean v) { sp(c).edit().putBoolean("onlyCharging", v).apply(); }

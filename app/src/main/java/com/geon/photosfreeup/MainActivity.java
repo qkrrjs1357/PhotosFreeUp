@@ -1,29 +1,44 @@
 package com.geon.photosfreeup;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.GridLayout;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
-import android.widget.NumberPicker;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.text.SimpleDateFormat;
+import java.util.Calendar;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
 
-    private TextView serviceStatus, nextRun, lastResult, lastLog;
-    private Button timeBtn;
+    private static final int[] PRESET_MIN = {5, 15, 30, 60, 120, 180, 360, 720};
+    // 월~일 순서로 표시 (Calendar.DAY_OF_WEEK 값)
+    private static final int[] DAYS = {Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY,
+            Calendar.THURSDAY, Calendar.FRIDAY, Calendar.SATURDAY, Calendar.SUNDAY};
+    private static final String[] DAY_NAMES = {"월", "화", "수", "목", "금", "토", "일"};
+
+    private TextView serviceStatus, nextRun, lastResult, lastLog, intervalNow;
+    private LinearLayout intervalBox, timesBox, timesList, weekBox;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -43,11 +58,97 @@ public class MainActivity extends Activity {
         col.addView(a11y);
         col.addView(small("설정 > 접근성 > '포토 공간 확보'를 켜 주세요. 이 앱은 구글 포토 화면만 읽고 누릅니다."));
 
-        // 2. 간격
-        col.addView(header("2. 실행 간격"));
-        timeBtn = button("");
-        timeBtn.setOnClickListener(v -> pickInterval());
-        col.addView(timeBtn);
+        // 2. 언제 실행
+        col.addView(header("2. 언제 실행할까요"));
+        RadioGroup modes = new RadioGroup(this);
+        String[] modeNames = {"끄기", "일정 간격마다", "매일 정해진 시각", "매주 정해진 요일·시각"};
+        for (int i = 0; i < modeNames.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setText(modeNames[i]);
+            rb.setId(1000 + i);
+            modes.addView(rb);
+        }
+        modes.check(1000 + Prefs.mode(this));
+        modes.setOnCheckedChangeListener((g, id) -> {
+            Prefs.setMode(this, id - 1000);
+            Scheduler.schedule(this);
+            refresh();
+        });
+        col.addView(modes);
+
+        // 2-a. 간격
+        intervalBox = vbox();
+        intervalNow = text("");
+        intervalBox.addView(intervalNow);
+        GridLayout presets = new GridLayout(this);
+        presets.setColumnCount(4);
+        for (int m : PRESET_MIN) {
+            Button p = new Button(this);
+            p.setText(fmtMin(m));
+            p.setOnClickListener(v -> setInterval(m));
+            presets.addView(p);
+        }
+        intervalBox.addView(presets);
+        LinearLayout custom = hbox();
+        EditText num = new EditText(this);
+        num.setInputType(InputType.TYPE_CLASS_NUMBER);
+        num.setHint("숫자");
+        num.setEms(4);
+        Spinner unit = new Spinner(this);
+        unit.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
+                new String[]{"분마다", "시간마다", "일마다"}));
+        Button apply = new Button(this);
+        apply.setText("적용");
+        apply.setOnClickListener(v -> {
+            int n;
+            try { n = Integer.parseInt(num.getText().toString().trim()); } catch (Exception e) { n = 0; }
+            if (n <= 0) { toast("1 이상의 숫자를 입력해 주세요"); return; }
+            int mult = unit.getSelectedItemPosition() == 0 ? 1 : unit.getSelectedItemPosition() == 1 ? 60 : 1440;
+            setInterval(n * mult);
+        });
+        custom.addView(text("직접: "));
+        custom.addView(num);
+        custom.addView(unit);
+        custom.addView(apply);
+        intervalBox.addView(custom);
+        col.addView(intervalBox);
+
+        // 2-b. 요일 (매주)
+        weekBox = vbox();
+        weekBox.addView(text("요일"));
+        LinearLayout days = hbox();
+        int mask = Prefs.weekdays(this);
+        for (int i = 0; i < DAYS.length; i++) {
+            CheckBox cb = new CheckBox(this);
+            cb.setText(DAY_NAMES[i]);
+            int bit = 1 << (DAYS[i] - 1);
+            cb.setChecked((mask & bit) != 0);
+            cb.setOnCheckedChangeListener((x, on) -> {
+                int m = Prefs.weekdays(this);
+                Prefs.setWeekdays(this, on ? (m | bit) : (m & ~bit));
+                Scheduler.schedule(this);
+                refresh();
+            });
+            days.addView(cb);
+        }
+        weekBox.addView(days);
+        col.addView(weekBox);
+
+        // 2-c. 시각 목록 (매일/매주)
+        timesBox = vbox();
+        timesBox.addView(text("실행 시각 (여러 개 가능)"));
+        timesList = vbox();
+        timesBox.addView(timesList);
+        Button addTime = button("+ 시각 추가");
+        addTime.setOnClickListener(v -> new TimePickerDialog(this, (tp, h, m) -> {
+            List<Integer> t = Prefs.times(this);
+            t.add(h * 60 + m);
+            Prefs.setTimes(this, t);
+            Scheduler.schedule(this);
+            refresh();
+        }, 4, 0, true).show());
+        timesBox.addView(addTime);
+        col.addView(timesBox);
 
         CheckBox charging = new CheckBox(this);
         charging.setText("충전 중일 때만 실행");
@@ -56,6 +157,7 @@ public class MainActivity extends Activity {
         col.addView(charging);
 
         nextRun = text("");
+        nextRun.setTypeface(Typeface.DEFAULT_BOLD);
         col.addView(nextRun);
         col.addView(small("실행할 때가 됐는데 화면이 꺼져 있거나 잠겨 있으면, 다음에 잠금을 풀 때 3초 뒤 실행됩니다. "
                 + "실행 중에는 구글 포토가 잠깐 열렸다가 홈 화면으로 돌아가요."));
@@ -65,13 +167,9 @@ public class MainActivity extends Activity {
         Button runNow = button("지금 한 번 실행해 보기");
         runNow.setOnClickListener(v -> {
             FreeUpService s = FreeUpService.instance;
-            if (s == null) {
-                Toast.makeText(this, "먼저 접근성 서비스를 켜 주세요", Toast.LENGTH_LONG).show();
-            } else if (s.isRunning()) {
-                Toast.makeText(this, "이미 실행 중이에요", Toast.LENGTH_SHORT).show();
-            } else {
-                s.startRun("수동");
-            }
+            if (s == null) toast("먼저 접근성 서비스를 켜 주세요");
+            else if (s.isRunning()) toast("이미 실행 중이에요");
+            else s.startRun("수동");
         });
         col.addView(runNow);
 
@@ -95,40 +193,78 @@ public class MainActivity extends Activity {
         refresh();
     }
 
+    private void setInterval(int minutes) {
+        Prefs.setIntervalMin(this, minutes);
+        Scheduler.schedule(this);
+        refresh();
+        if (minutes < 15) toast("간격이 짧으면 폰을 쓰는 중에도 포토가 자주 열릴 수 있어요");
+    }
+
     private void refresh() {
         boolean on = FreeUpService.instance != null;
         serviceStatus.setText(on ? "상태: 켜짐 ✅" : "상태: 꺼짐 ❌ (켜야 동작해요)");
-        int hrs = Prefs.intervalHours(this);
-        timeBtn.setText(hrs == 0 ? "자동 실행 꺼짐 (눌러서 변경)" : hrs + "시간마다 실행 (눌러서 변경)");
+
+        int mode = Prefs.mode(this);
+        intervalBox.setVisibility(mode == Prefs.MODE_INTERVAL ? View.VISIBLE : View.GONE);
+        weekBox.setVisibility(mode == Prefs.MODE_WEEKLY ? View.VISIBLE : View.GONE);
+        timesBox.setVisibility(mode == Prefs.MODE_DAILY || mode == Prefs.MODE_WEEKLY ? View.VISIBLE : View.GONE);
+
+        intervalNow.setText("현재: " + fmtMin(Prefs.intervalMin(this)) + "마다");
+
+        timesList.removeAllViews();
+        List<Integer> times = Prefs.times(this);
+        if (times.isEmpty()) timesList.addView(small("시각을 하나 이상 추가해 주세요"));
+        for (int t : times) {
+            LinearLayout row = hbox();
+            TextView tv = text(String.format(Locale.KOREA, "%02d:%02d", t / 60, t % 60));
+            tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            row.addView(tv);
+            Button del = new Button(this);
+            del.setText("삭제");
+            del.setOnClickListener(v -> {
+                List<Integer> l = Prefs.times(this);
+                l.remove(Integer.valueOf(t));
+                Prefs.setTimes(this, l);
+                Scheduler.schedule(this);
+                refresh();
+            });
+            row.addView(del);
+            timesList.addView(row);
+        }
+
         long next = Scheduler.nextTime(this);
         SimpleDateFormat f = new SimpleDateFormat("M월 d일 (E) HH:mm", Locale.KOREA);
-        nextRun.setText(next == 0 ? "자동 실행 꺼짐" : "다음 예약: " + f.format(new Date(next))
+        nextRun.setText((next == 0 ? "자동 실행 안 함" : "다음 실행: " + f.format(new Date(next)))
                 + (Prefs.pending(this) ? "\n(밀린 실행 1건 대기 중)" : ""));
         long last = Prefs.lastRun(this);
         lastResult.setText((last == 0 ? "" : f.format(new Date(last)) + "\n") + Prefs.lastResult(this));
         lastLog.setText(Prefs.lastLog(this));
     }
 
-    private void pickInterval() {
-        NumberPicker np = new NumberPicker(this);
-        np.setMinValue(0);
-        np.setMaxValue(72);
-        np.setValue(Prefs.intervalHours(this));
-        np.setFormatter(v -> v == 0 ? "끄기" : v + "시간");
-        np.setWrapSelectorWheel(false);
-        new AlertDialog.Builder(this)
-                .setTitle("몇 시간마다 실행할까요?")
-                .setView(np)
-                .setPositiveButton("확인", (d, w) -> {
-                    Prefs.setIntervalHours(this, np.getValue());
-                    Scheduler.schedule(this);
-                    refresh();
-                })
-                .setNegativeButton("취소", null)
-                .show();
+    private static String fmtMin(int m) {
+        if (m % 1440 == 0) return (m / 1440) + "일";
+        if (m % 60 == 0) return (m / 60) + "시간";
+        if (m > 60) return (m / 60) + "시간 " + (m % 60) + "분";
+        return m + "분";
     }
 
     // ───── 간단한 뷰 헬퍼 ─────
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+
+    private LinearLayout vbox() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(dp(8), dp(4), 0, dp(4));
+        return l;
+    }
+
+    private LinearLayout hbox() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
     private TextView header(String s) {
         TextView t = text(s);
         t.setTextSize(18);
