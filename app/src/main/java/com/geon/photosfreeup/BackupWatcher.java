@@ -47,8 +47,10 @@ final class BackupWatcher {
         long now = System.currentTimeMillis();
         long start = Prefs.txStart(c);
         if (start == 0 || now - start > 10L * 24 * 60 * MIN) {
-            // 기준 시점이 없거나 너무 오래되면 새로 잡음 (이번엔 비교 기준도 초기화)
-            start = now - 60 * MIN;
+            // 기준 시점이 없거나 너무 오래되면 새로 잡음 (이번엔 비교 기준도 초기화).
+            // 안드로이드 기록은 2시간 단위 묶음이라 묶음 경계에 맞춤.
+            long twoH = 120 * MIN;
+            start = ((now - twoH) / twoH) * twoH;
             Prefs.setTxStart(c, start);
             Prefs.setWatchTx(c, -1);
         }
@@ -59,7 +61,8 @@ final class BackupWatcher {
             int[] types = {ConnectivityManager.TYPE_WIFI, ConnectivityManager.TYPE_MOBILE};
             for (int t : types) {
                 try {
-                    NetworkStats ns = nsm.queryDetailsForUid(t, null, start, now + 60 * MIN, uid);
+                    // 끝 시각을 넉넉히 잡아야 '진행 중인 묶음'까지 포함됨
+                    NetworkStats ns = nsm.queryDetailsForUid(t, null, start, now + 24 * 60 * MIN, uid);
                     NetworkStats.Bucket b = new NetworkStats.Bucket();
                     while (ns.hasNextBucket()) {
                         ns.getNextBucket(b);

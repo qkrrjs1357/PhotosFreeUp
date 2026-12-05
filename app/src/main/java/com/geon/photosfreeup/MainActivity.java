@@ -243,7 +243,7 @@ public class MainActivity extends Activity {
             BackupWatcher.checkNow(this);
             long tx = BackupWatcher.photosTxBytes(this);
             toast(tx < 0 ? "포토 업로드량을 읽을 수 없어요 (권한 확인)" :
-                    "포토가 최근 보낸 데이터: " + String.format(Locale.KOREA, "%.1fMB", tx / 1e6));
+                    "포토가 보낸 데이터(기준 시점 이후): " + String.format(Locale.KOREA, "%.1fMB", tx / 1e6));
             refresh();
         });
         col.addView(checkNow);
