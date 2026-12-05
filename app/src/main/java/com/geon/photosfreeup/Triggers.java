@@ -36,7 +36,7 @@ final class Triggers {
     // ───── 2. 새 사진·영상 감지 ─────
     static void scheduleMediaJob(Context c) {
         JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-        if (!Prefs.trigMedia(c)) {
+        if (!Prefs.trigMedia(c) && !Prefs.trigBackup(c)) {
             js.cancel(JOB_MEDIA);
             return;
         }
@@ -52,13 +52,13 @@ final class Triggers {
 
     /** 새 미디어가 생김: 마지막 변화로부터 N분 뒤 실행 예약 (계속 찍으면 계속 미뤄짐). */
     static void onMediaChanged(Context c) {
-        if (!Prefs.trigMedia(c)) return;
         FreeUpService s = FreeUpService.instance;
         if (s != null && s.isRunning()) return;                          // 공간 확보 중 삭제로 생긴 변화
         if (System.currentTimeMillis() - Prefs.lastRun(c) < 3 * MIN) return;
+        BackupWatcher.onNewMedia(c); // 새 사진 → 백업 감시 시작
+        if (!Prefs.trigMedia(c)) return;
         Prefs.setLastMediaSeen(c, System.currentTimeMillis());
         alarm(c, 4, "media", Prefs.mediaDelayMin(c) * MIN);
-        if (Prefs.trigBackup(c)) BackupWatcher.tick(c);
     }
 
     // ───── 3. 공간 부족 감시 ─────

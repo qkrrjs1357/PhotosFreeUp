@@ -238,8 +238,18 @@ public class MainActivity extends Activity {
         Button usageBtn = button("사용 정보 접근 허용하기 (필수)");
         usageBtn.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
         col.addView(usageBtn);
-        col.addView(small("구글 포토가 올리는 데이터 양을 2~15분마다 확인해요. 업로드가 이어지다가 4분 넘게 멈추면 "
-                + "백업이 끝난 걸로 보고 실행해요. 포토가 보낸 데이터 '양'만 보고, 사진이나 내용은 볼 수 없어요."));
+        Button checkNow = button("업로드 지금 확인 (테스트용)");
+        checkNow.setOnClickListener(v -> {
+            BackupWatcher.checkNow(this);
+            long tx = BackupWatcher.photosTxBytes(this);
+            toast(tx < 0 ? "포토 업로드량을 읽을 수 없어요 (권한 확인)" :
+                    "포토가 최근 보낸 데이터: " + String.format(Locale.KOREA, "%.1fMB", tx / 1e6));
+            refresh();
+        });
+        col.addView(checkNow);
+        col.addView(small("평소에는 아무것도 확인하지 않아요. 새 사진·영상이 생기면 그때부터 1분마다 포토가 올리는 데이터 양을 보다가, "
+                + "업로드가 끝나고 3분 조용하면 실행하고 감시를 멈춰요. 30분 안에 업로드가 없으면(Wi-Fi 없음 등) 쉬었다가 "
+                + "Wi-Fi 연결이나 충전을 시작할 때 다시 봐요. 포토가 보낸 데이터 '양'만 보고, 사진이나 내용은 볼 수 없어요."));
         notifStatus = small("");
         col.addView(notifStatus);
         Button notifBtn = button("알림 접근 허용하기 (선택)");
@@ -388,12 +398,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        // 권한을 막 허용하고 돌아온 경우 감시 시작
-        if (Prefs.trigBackup(this) && BackupWatcher.hasUsageAccess(this)
-                && System.currentTimeMillis() - Prefs.watchCheckedAt(this) > 20 * 60_000L) {
-            BackupWatcher.start(this);
-            Prefs.setWatchCheckedAt(this, System.currentTimeMillis());
-        }
+        // 권한을 막 허용하고 돌아온 경우: 기준값과 새 사진 감지만 준비 (주기 확인 없음)
+        BackupWatcher.start(this);
         refresh();
     }
 
@@ -449,7 +455,11 @@ public class MainActivity extends Activity {
         SimpleDateFormat sf = new SimpleDateFormat("M/d HH:mm", Locale.KOREA);
         long bs = Prefs.backupSeen(this), ms = Prefs.lastMediaSeen(this);
         long wc = Prefs.watchCheckedAt(this);
+        long wtx = Prefs.watchTx(this);
         detectInfo.setText("마지막 업로드 확인: " + (wc == 0 ? "아직" : sf.format(new Date(wc)))
+                + (wtx >= 0 ? String.format(Locale.KOREA, " (포토 누적 송신 %.1fMB)", wtx / 1e6) : "")
+                + (BackupWatcher.watching(this) ? " · 지금 감시 중" : " · 대기 (새 사진 생기면 감시)")
+                + (Prefs.backupPending(this) ? "\n백업 안 끝난 새 사진 있음" : "")
                 + "\n마지막 백업(업로드) 감지: " + (bs == 0 ? "없음" : sf.format(new Date(bs)))
                 + "\n마지막 새 사진 감지: " + (ms == 0 ? "없음" : sf.format(new Date(ms))));
         freeNow.setText("현재 남은 공간: " + Scheduler.gb(Scheduler.freeBytes()));

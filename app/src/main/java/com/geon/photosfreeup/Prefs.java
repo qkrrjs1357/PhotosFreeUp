@@ -103,6 +103,12 @@ final class Prefs {
     static void setUploading(Context c, boolean v) { sp(c).edit().putBoolean("uploading", v).apply(); }
     static long lastUploadAt(Context c) { return sp(c).getLong("lastUploadAt", 0); }
     static void setLastUploadAt(Context c, long v) { sp(c).edit().putLong("lastUploadAt", v).apply(); }
+    static long fastUntil(Context c) { return sp(c).getLong("fastUntil", 0); }
+    static void setFastUntil(Context c, long v) { sp(c).edit().putLong("fastUntil", v).apply(); }
+    static long txStart(Context c) { return sp(c).getLong("txStart", 0); }
+    static void setTxStart(Context c, long v) { sp(c).edit().putLong("txStart", v).apply(); }
+    static boolean backupPending(Context c) { return sp(c).getBoolean("backupPending", false); }
+    static void setBackupPending(Context c, boolean v) { sp(c).edit().putBoolean("backupPending", v).apply(); }
     static String pendingReason(Context c) { return sp(c).getString("pendingReason", "자동"); }
     static void setPendingReason(Context c, String v) { sp(c).edit().putString("pendingReason", v).apply(); }
 
