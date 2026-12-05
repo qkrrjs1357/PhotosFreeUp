@@ -95,6 +95,14 @@ final class Prefs {
     static void setBackupSeen(Context c, long v) { sp(c).edit().putLong("backupSeen", v).apply(); }
     static long lastMediaSeen(Context c) { return sp(c).getLong("mediaSeen", 0); }
     static void setLastMediaSeen(Context c, long v) { sp(c).edit().putLong("mediaSeen", v).apply(); }
+    static long watchTx(Context c) { return sp(c).getLong("watchTx", -1); }
+    static void setWatchTx(Context c, long v) { sp(c).edit().putLong("watchTx", v).apply(); }
+    static long watchCheckedAt(Context c) { return sp(c).getLong("watchAt", 0); }
+    static void setWatchCheckedAt(Context c, long v) { sp(c).edit().putLong("watchAt", v).apply(); }
+    static boolean uploading(Context c) { return sp(c).getBoolean("uploading", false); }
+    static void setUploading(Context c, boolean v) { sp(c).edit().putBoolean("uploading", v).apply(); }
+    static long lastUploadAt(Context c) { return sp(c).getLong("lastUploadAt", 0); }
+    static void setLastUploadAt(Context c, long v) { sp(c).edit().putLong("lastUploadAt", v).apply(); }
     static String pendingReason(Context c) { return sp(c).getString("pendingReason", "자동"); }
     static void setPendingReason(Context c, String v) { sp(c).edit().putString("pendingReason", v).apply(); }
 

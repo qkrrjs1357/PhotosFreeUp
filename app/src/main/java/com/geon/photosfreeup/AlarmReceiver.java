@@ -8,6 +8,10 @@ import android.content.Intent;
 public class AlarmReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
+        if (intent.getBooleanExtra("backupTick", false)) {
+            BackupWatcher.tick(c);
+            return;
+        }
         if (intent.getBooleanExtra("media", false)) {
             Triggers.request(c, "새 사진");
             return;

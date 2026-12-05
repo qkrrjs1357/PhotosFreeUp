@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
     private static final String[] DAY_NAMES = {"월", "화", "수", "목", "금", "토", "일"};
 
     private TextView serviceStatus, nextRun, lastResult, lastLog, intervalNow, skipText, freeNow, stats, historyText;
-    private TextView updateStatus, notifStatus, detectInfo;
+    private TextView updateStatus, notifStatus, detectInfo, usageStatus;
     private Button updateBtn;
     private int latestVersion;
     private String latestNotes = "";
@@ -229,14 +229,23 @@ public class MainActivity extends Activity {
         col.addView(header("4. 자동 감지 (선택)"));
         col.addView(small("위 일정과 별개로, 아래 상황이 생기면 알아서 실행해요. 위 '실행 조건'은 똑같이 적용돼요."));
 
-        col.addView(check("구글 포토 백업이 끝나면 실행", Prefs.trigBackup(this), on -> Prefs.setTrigBackup(this, on)));
+        col.addView(check("구글 포토 백업이 끝나면 실행", Prefs.trigBackup(this), on -> {
+            Prefs.setTrigBackup(this, on);
+            BackupWatcher.start(this);
+        }));
+        usageStatus = small("");
+        col.addView(usageStatus);
+        Button usageBtn = button("사용 정보 접근 허용하기 (필수)");
+        usageBtn.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+        col.addView(usageBtn);
+        col.addView(small("구글 포토가 올리는 데이터 양을 2~15분마다 확인해요. 업로드가 이어지다가 4분 넘게 멈추면 "
+                + "백업이 끝난 걸로 보고 실행해요. 포토가 보낸 데이터 '양'만 보고, 사진이나 내용은 볼 수 없어요."));
         notifStatus = small("");
         col.addView(notifStatus);
-        Button notifBtn = button("알림 접근 허용하기");
+        Button notifBtn = button("알림 접근 허용하기 (선택)");
         notifBtn.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         col.addView(notifBtn);
-        col.addView(small("구글 포토의 '백업 중' 알림만 보고, 그 알림이 끝나면 2분 뒤 실행해요. 다른 앱 알림은 읽지 않아요. "
-                + "포토 설정에서 백업 알림이 켜져 있어야 해요."));
+        col.addView(small("선택: 포토가 '백업 중' 알림을 띄울 때는 알림으로도 감지해요. 없어도 위 방식으로 동작해요."));
 
         LinearLayout media = hbox();
         media.addView(check("새 사진·영상이 생기면", Prefs.trigMedia(this), on -> {
@@ -379,6 +388,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // 권한을 막 허용하고 돌아온 경우 감시 시작
+        if (Prefs.trigBackup(this) && BackupWatcher.hasUsageAccess(this)
+                && System.currentTimeMillis() - Prefs.watchCheckedAt(this) > 20 * 60_000L) {
+            BackupWatcher.start(this);
+            Prefs.setWatchCheckedAt(this, System.currentTimeMillis());
+        }
         refresh();
     }
 
@@ -427,10 +442,15 @@ public class MainActivity extends Activity {
                 + (Prefs.pending(this) ? "\n(밀린 실행 1건 대기 중)" : ""));
         skipText.setText(Prefs.lastSkip(this));
         boolean na = Triggers.notifAccessGranted(this);
-        notifStatus.setText(na ? "알림 접근: 허용됨 ✅" : "알림 접근: 필요 ❌ (아래 버튼에서 '포토 공간 확보'를 켜 주세요)");
+        notifStatus.setText(na ? "알림 접근: 허용됨 ✅" : "알림 접근: 꺼짐 (선택 사항)");
+        usageStatus.setText(BackupWatcher.hasUsageAccess(this)
+                ? "사용 정보 접근: 허용됨 ✅" + (Prefs.uploading(this) ? " · 지금 포토가 업로드 중이에요" : "")
+                : "사용 정보 접근: 필요 ❌ (아래 버튼에서 '포토 공간 확보'를 켜 주세요)");
         SimpleDateFormat sf = new SimpleDateFormat("M/d HH:mm", Locale.KOREA);
         long bs = Prefs.backupSeen(this), ms = Prefs.lastMediaSeen(this);
-        detectInfo.setText("마지막 백업 알림 감지: " + (bs == 0 ? "없음" : sf.format(new Date(bs)))
+        long wc = Prefs.watchCheckedAt(this);
+        detectInfo.setText("마지막 업로드 확인: " + (wc == 0 ? "아직" : sf.format(new Date(wc)))
+                + "\n마지막 백업(업로드) 감지: " + (bs == 0 ? "없음" : sf.format(new Date(bs)))
                 + "\n마지막 새 사진 감지: " + (ms == 0 ? "없음" : sf.format(new Date(ms))));
         freeNow.setText("현재 남은 공간: " + Scheduler.gb(Scheduler.freeBytes()));
         stats.setText("성공 " + Prefs.successCount(this) + "회 · 지금까지 총 " + Scheduler.gb(Prefs.totalFreed(this)) + " 확보");

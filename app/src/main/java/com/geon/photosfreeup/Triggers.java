@@ -58,6 +58,7 @@ final class Triggers {
         if (System.currentTimeMillis() - Prefs.lastRun(c) < 3 * MIN) return;
         Prefs.setLastMediaSeen(c, System.currentTimeMillis());
         alarm(c, 4, "media", Prefs.mediaDelayMin(c) * MIN);
+        if (Prefs.trigBackup(c)) BackupWatcher.tick(c);
     }
 
     // ───── 3. 공간 부족 감시 ─────
@@ -85,6 +86,7 @@ final class Triggers {
     static void setupAll(Context c) {
         scheduleMediaJob(c);
         scheduleLowCheck(c);
+        BackupWatcher.start(c);
     }
 
     private static PendingIntent pending(Context c, int code, String extra) {
