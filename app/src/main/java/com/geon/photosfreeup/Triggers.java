@@ -52,11 +52,13 @@ final class Triggers {
 
     /** 새 미디어가 생김: 마지막 변화로부터 N분 뒤 실행 예약 (계속 찍으면 계속 미뤄짐). */
     static void onMediaChanged(Context c) {
+        Prefs.setLastMediaSeen(c, System.currentTimeMillis());
         FreeUpService s = FreeUpService.instance;
         if (s != null && s.isRunning()) return;                          // 공간 확보 중 삭제로 생긴 변화
-        if (System.currentTimeMillis() - Prefs.lastRun(c) < 3 * MIN) return;
-        BackupWatcher.onNewMedia(c); // 새 사진 → 백업 감시 시작
+        // 백업 감시는 항상 시작 (업로드가 실제로 있어야만 실행되므로 헛실행 없음)
+        BackupWatcher.onNewMedia(c);
         if (!Prefs.trigMedia(c)) return;
+        if (System.currentTimeMillis() - Prefs.lastRun(c) < 3 * MIN) return;
         Prefs.setLastMediaSeen(c, System.currentTimeMillis());
         alarm(c, 4, "media", Prefs.mediaDelayMin(c) * MIN);
     }
