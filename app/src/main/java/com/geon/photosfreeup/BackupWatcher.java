@@ -15,8 +15,8 @@ import android.os.Process;
  *
  *  · 새 사진·영상이 생기면 감시 시작 (안드로이드가 알려 줌, 평소 비용 0)
  *  · 감시 중에는 1분마다 포토가 보낸 데이터 양 확인
- *  · 업로드가 이어지다 3분 멈추면 → 공간 확보 실행 → 감시 종료
- *  · 30분 안에 업로드가 없으면(Wi-Fi 없음 등) 감시를 멈추고,
+ *  · 업로드가 멈추면(다음 확인에서 안 늘면) → 바로 공간 확보 실행 → 감시 종료
+ *  · 15분 안에 업로드가 없으면(Wi-Fi 없음 등) 감시를 멈추고,
  *    Wi-Fi 연결/충전 시작 때 다시 감시
  *
  * '사용 정보 접근' 권한 필요. 포토가 보낸 데이터의 '양'만 보고 내용은 볼 수 없음.
@@ -27,8 +27,8 @@ final class BackupWatcher {
     private static final String PHOTOS = "com.google.android.apps.photos";
     private static final long MIN = 60_000L;
     private static final long UPLOAD_THRESHOLD = 300_000L; // 300KB 이상 늘면 업로드한 것으로 봄
-    private static final long QUIET = 3 * MIN;             // 업로드 후 이만큼 조용하면 백업 끝
-    private static final long SESSION = 30 * MIN;          // 한 번 감시하는 최대 시간
+    private static final long QUIET = 50_000L;             // 업로드 후 다음 확인에서 안 늘면 바로 백업 끝
+    private static final long SESSION = 15 * MIN;          // 한 번 감시하는 최대 시간
     private static final long TICK = MIN;
 
     @SuppressWarnings("deprecation")

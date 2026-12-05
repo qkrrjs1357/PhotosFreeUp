@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
         upMode.setOnCheckedChangeListener((g, id) -> {
             boolean on = id == 2002;
             Prefs.setAutoUpdate(this, on);
-            if (on) Scheduler.scheduleUpdateCheck(this);
+            Scheduler.scheduleUpdateCheck(this);
         });
         col.addView(upMode);
         col.addView(small("수동: 위 버튼을 누를 때만 업데이트해요.\n"
@@ -248,7 +248,7 @@ public class MainActivity extends Activity {
         });
         col.addView(checkNow);
         col.addView(small("평소에는 아무것도 확인하지 않아요. 새 사진·영상이 생기면 그때부터 1분마다 포토가 올리는 데이터 양을 보다가, "
-                + "업로드가 끝나고 3분 조용하면 실행하고 감시를 멈춰요. 30분 안에 업로드가 없으면(Wi-Fi 없음 등) 쉬었다가 "
+                + "업로드가 멈추면 바로 실행하고 감시를 멈춰요(보통 사진 찍고 2~3번 확인으로 끝). 15분 안에 업로드가 없으면(Wi-Fi 없음 등) 쉬었다가 "
                 + "Wi-Fi 연결이나 충전을 시작할 때 다시 봐요. 포토가 보낸 데이터 '양'만 보고, 사진이나 내용은 볼 수 없어요."));
         notifStatus = small("");
         col.addView(notifStatus);

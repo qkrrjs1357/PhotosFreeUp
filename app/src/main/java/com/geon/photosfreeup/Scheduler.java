@@ -77,6 +77,8 @@ final class Scheduler {
         Intent i = new Intent(c, AlarmReceiver.class).putExtra("updateCheck", true);
         PendingIntent pi = PendingIntent.getBroadcast(c, 3, i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        am.cancel(pi);
+        if (!Prefs.autoUpdate(c)) return; // 수동 업데이트면 확인 알람 자체를 안 둠
         long six = 6L * 60 * 60 * 1000;
         am.setInexactRepeating(AlarmManager.RTC, System.currentTimeMillis() + six, six, pi);
     }
