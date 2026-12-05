@@ -78,6 +78,26 @@ final class Prefs {
     static String lastSkip(Context c) { return sp(c).getString("lastSkip", ""); }
     static void setLastSkip(Context c, String v) { sp(c).edit().putString("lastSkip", v).apply(); }
 
+    // ───── 자동 감지 ─────
+    static boolean trigBackup(Context c) { return sp(c).getBoolean("trigBackup", false); }
+    static void setTrigBackup(Context c, boolean v) { sp(c).edit().putBoolean("trigBackup", v).apply(); }
+    static boolean trigMedia(Context c) { return sp(c).getBoolean("trigMedia", false); }
+    static void setTrigMedia(Context c, boolean v) { sp(c).edit().putBoolean("trigMedia", v).apply(); }
+    static int mediaDelayMin(Context c) { return sp(c).getInt("mediaDelayMin", 30); }
+    static void setMediaDelayMin(Context c, int v) { sp(c).edit().putInt("mediaDelayMin", v).apply(); }
+    static boolean trigLow(Context c) { return sp(c).getBoolean("trigLow", false); }
+    static void setTrigLow(Context c, boolean v) { sp(c).edit().putBoolean("trigLow", v).apply(); }
+    static float trigLowGb(Context c) { return sp(c).getFloat("trigLowGb", 3f); }
+    static void setTrigLowGb(Context c, float v) { sp(c).edit().putFloat("trigLowGb", v).apply(); }
+    static long lastLowTrigger(Context c) { return sp(c).getLong("lastLowTrig", 0); }
+    static void setLastLowTrigger(Context c, long v) { sp(c).edit().putLong("lastLowTrig", v).apply(); }
+    static long backupSeen(Context c) { return sp(c).getLong("backupSeen", 0); }
+    static void setBackupSeen(Context c, long v) { sp(c).edit().putLong("backupSeen", v).apply(); }
+    static long lastMediaSeen(Context c) { return sp(c).getLong("mediaSeen", 0); }
+    static void setLastMediaSeen(Context c, long v) { sp(c).edit().putLong("mediaSeen", v).apply(); }
+    static String pendingReason(Context c) { return sp(c).getString("pendingReason", "자동"); }
+    static void setPendingReason(Context c, String v) { sp(c).edit().putString("pendingReason", v).apply(); }
+
     // ───── 업데이트 ─────
     static boolean autoUpdate(Context c) { return sp(c).getBoolean("autoUpdate", false); }
     static void setAutoUpdate(Context c, boolean v) { sp(c).edit().putBoolean("autoUpdate", v).apply(); }

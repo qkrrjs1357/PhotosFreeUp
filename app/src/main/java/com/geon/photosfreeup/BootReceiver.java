@@ -10,5 +10,6 @@ public class BootReceiver extends BroadcastReceiver {
     public void onReceive(Context c, Intent intent) {
         Scheduler.schedule(c);
         Scheduler.scheduleUpdateCheck(c);
+        Triggers.setupAll(c);
     }
 }

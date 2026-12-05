@@ -71,6 +71,7 @@ public class FreeUpService extends AccessibilityService {
         public void onReceive(Context c, Intent i) {
             // 잠금 해제/충전 연결 직후 사용자가 숨 돌릴 시간을 줌
             h.postDelayed(() -> Scheduler.tryRunPending(FreeUpService.this), 3000);
+            h.postDelayed(() -> Triggers.checkLowSpace(FreeUpService.this), 4000);
             if (Intent.ACTION_USER_PRESENT.equals(i.getAction()))
                 h.postDelayed(() -> Updater.autoCheck(FreeUpService.this), 60_000);
         }
@@ -99,6 +100,7 @@ public class FreeUpService extends AccessibilityService {
         } catch (Exception ignored) {}
         Scheduler.schedule(this);
         Scheduler.scheduleUpdateCheck(this);
+        Triggers.setupAll(this);
         h.postDelayed(() -> Scheduler.tryRunPending(this), 2000);
         h.postDelayed(() -> Updater.autoCheck(this), 20_000);
     }
@@ -146,7 +148,7 @@ public class FreeUpService extends AccessibilityService {
                 // 잠금 화면이 있으면 실행 불가: 화면 다시 끄고 잠금 해제 때 실행
                 releaseWake(true);
             } else {
-                startRun("자동(화면 켬)");
+                startRun(Prefs.pendingReason(this) + "(화면 켬)");
             }
         }, 2000);
     }

@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
     private static final String[] DAY_NAMES = {"월", "화", "수", "목", "금", "토", "일"};
 
     private TextView serviceStatus, nextRun, lastResult, lastLog, intervalNow, skipText, freeNow, stats, historyText;
-    private TextView updateStatus;
+    private TextView updateStatus, notifStatus, detectInfo;
     private Button updateBtn;
     private int latestVersion;
     private String latestNotes = "";
@@ -225,8 +225,49 @@ public class MainActivity extends Activity {
 
         col.addView(check("실패하면 10분 뒤 다시 시도 (최대 2번)", Prefs.retry(this), on -> Prefs.setRetry(this, on)));
 
+        // 4. 자동 감지
+        col.addView(header("4. 자동 감지 (선택)"));
+        col.addView(small("위 일정과 별개로, 아래 상황이 생기면 알아서 실행해요. 위 '실행 조건'은 똑같이 적용돼요."));
+
+        col.addView(check("구글 포토 백업이 끝나면 실행", Prefs.trigBackup(this), on -> Prefs.setTrigBackup(this, on)));
+        notifStatus = small("");
+        col.addView(notifStatus);
+        Button notifBtn = button("알림 접근 허용하기");
+        notifBtn.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+        col.addView(notifBtn);
+        col.addView(small("구글 포토의 '백업 중' 알림만 보고, 그 알림이 끝나면 2분 뒤 실행해요. 다른 앱 알림은 읽지 않아요. "
+                + "포토 설정에서 백업 알림이 켜져 있어야 해요."));
+
+        LinearLayout media = hbox();
+        media.addView(check("새 사진·영상이 생기면", Prefs.trigMedia(this), on -> {
+            Prefs.setTrigMedia(this, on);
+            Triggers.scheduleMediaJob(this);
+        }));
+        EditText minIn = numberField(String.valueOf(Prefs.mediaDelayMin(this)), false, v -> {
+            int m = (int) v;
+            if (m >= 1) Prefs.setMediaDelayMin(this, m);
+        });
+        media.addView(minIn);
+        media.addView(text("분 뒤 실행"));
+        col.addView(media);
+        col.addView(small("백업될 시간을 주려고 기다렸다가 실행해요. 그 사이 사진을 더 찍으면 마지막 사진 기준으로 다시 기다려요."));
+
+        LinearLayout lowT = hbox();
+        lowT.addView(check("남은 공간이", Prefs.trigLow(this), on -> {
+            Prefs.setTrigLow(this, on);
+            Triggers.scheduleLowCheck(this);
+        }));
+        float tg = Prefs.trigLowGb(this);
+        lowT.addView(numberField(tg == (int) tg ? String.valueOf((int) tg) : String.valueOf(tg), true,
+                v -> { if (v > 0) Prefs.setTrigLowGb(this, (float) v); }));
+        lowT.addView(text("GB 아래로 떨어지면 실행"));
+        col.addView(lowT);
+        col.addView(small("30분마다, 새 사진이 생길 때, 잠금을 풀 때 확인해요. 계속 부족해도 6시간에 한 번까지만 실행해요."));
+        detectInfo = small("");
+        col.addView(detectInfo);
+
         // 3. 테스트
-        col.addView(header("3. 지금 실행"));
+        col.addView(header("5. 지금 실행"));
         Button runNow = button("지금 한 번 실행해 보기");
         runNow.setOnClickListener(v -> {
             FreeUpService s = FreeUpService.instance;
@@ -385,6 +426,12 @@ public class MainActivity extends Activity {
         nextRun.setText((next == 0 ? "자동 실행 안 함" : "다음 실행: " + f.format(new Date(next)))
                 + (Prefs.pending(this) ? "\n(밀린 실행 1건 대기 중)" : ""));
         skipText.setText(Prefs.lastSkip(this));
+        boolean na = Triggers.notifAccessGranted(this);
+        notifStatus.setText(na ? "알림 접근: 허용됨 ✅" : "알림 접근: 필요 ❌ (아래 버튼에서 '포토 공간 확보'를 켜 주세요)");
+        SimpleDateFormat sf = new SimpleDateFormat("M/d HH:mm", Locale.KOREA);
+        long bs = Prefs.backupSeen(this), ms = Prefs.lastMediaSeen(this);
+        detectInfo.setText("마지막 백업 알림 감지: " + (bs == 0 ? "없음" : sf.format(new Date(bs)))
+                + "\n마지막 새 사진 감지: " + (ms == 0 ? "없음" : sf.format(new Date(ms))));
         freeNow.setText("현재 남은 공간: " + Scheduler.gb(Scheduler.freeBytes()));
         stats.setText("성공 " + Prefs.successCount(this) + "회 · 지금까지 총 " + Scheduler.gb(Prefs.totalFreed(this)) + " 확보");
         String hist = Prefs.history(this);
@@ -403,6 +450,22 @@ public class MainActivity extends Activity {
 
     // ───── 간단한 뷰 헬퍼 ─────
     private interface OnToggle { void set(boolean on); }
+    private interface OnNumber { void set(double v); }
+
+    private EditText numberField(String init, boolean decimal, OnNumber cb) {
+        EditText e = new EditText(this);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER | (decimal ? InputType.TYPE_NUMBER_FLAG_DECIMAL : 0));
+        e.setEms(3);
+        e.setText(init);
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence a, int b1, int c, int d) {}
+            public void onTextChanged(CharSequence a, int b1, int c, int d) {}
+            public void afterTextChanged(android.text.Editable ed) {
+                try { cb.set(Double.parseDouble(ed.toString())); } catch (Exception ignored) {}
+            }
+        });
+        return e;
+    }
 
     private CheckBox check(String label, boolean checked, OnToggle t) {
         CheckBox cb = new CheckBox(this);

@@ -154,7 +154,7 @@ final class Scheduler {
         if (Prefs.wifiOnly(c) && !onWifi(c)) return;
 
         if (screenReady(c)) {
-            s.startRun("자동");
+            s.startRun(Prefs.pendingReason(c));
         } else if (Prefs.wakeScreen(c)) {
             PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
             if (!pm.isInteractive()) s.wakeAndRun();

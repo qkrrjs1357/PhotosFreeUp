@@ -59,6 +59,21 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name=".PhotosNotifListener"
+            android:exported="true"
+            android:label="포토 공간 확보 (백업 완료 감지)"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".MediaJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver
             android:name=".InstallReceiver"
             android:exported="false" />
