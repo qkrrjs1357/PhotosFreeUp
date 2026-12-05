@@ -17,7 +17,8 @@ public class RunActivity extends Activity {
         } else if (s.isRunning()) {
             Toast.makeText(this, "이미 실행 중이에요", Toast.LENGTH_SHORT).show();
         } else {
-            s.startRun("타일");
+            String t = getIntent().getStringExtra("trigger");
+            s.startRun(t != null ? t : "타일");
         }
         finish();
     }

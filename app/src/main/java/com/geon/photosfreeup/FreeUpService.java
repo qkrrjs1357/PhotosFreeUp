@@ -317,7 +317,7 @@ public class FreeUpService extends AccessibilityService {
         Prefs.saveResult(this, (ok ? "성공 – " : "실패 – ") + msg + freedTxt, log.toString());
 
         String extra = "";
-        if (!ok && !trigger.equals("수동") && !trigger.equals("타일")
+        if (!ok && !trigger.equals("수동") && !trigger.equals("타일") && !trigger.equals("단축키")
                 && Prefs.retry(this) && Prefs.retryCount(this) < 2) {
             Prefs.setRetryCount(this, Prefs.retryCount(this) + 1);
             Scheduler.scheduleRetry(this, 10 * 60 * 1000L);

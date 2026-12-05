@@ -236,7 +236,7 @@ public class MainActivity extends Activity {
         });
         col.addView(runNow);
         col.addView(small("알림창을 내려 빠른 설정 편집(연필 아이콘)에서 '포토 공간 확보' 타일을 끌어다 놓으면, "
-                + "앱을 열지 않고 바로 실행할 수 있어요."));
+                + "앱을 열지 않고 바로 실행할 수 있어요. 홈 화면에서 앱 아이콘을 길게 눌러 '지금 실행'을 눌러도 돼요."));
 
         // 4. 기록
         col.addView(header("마지막 실행"));
